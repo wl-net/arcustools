@@ -129,6 +129,23 @@ arcushub debug-key LWC-8045 -o /tmp/key.dbg    # custom output path
 arcushub debug-key LWC-8045 --data-dir /path/to/hub   # use archives from another directory
 ```
 
+#### `arcushub install-code <image>`
+
+Read a ZigBee install code from a photo of the device's label. Decodes the label's QR code and prints the EUI-64 and install code, with the install code's size and CRC checked the way the hub checks them, then the label's text. The hub's `hubzigbee:PairingInstallCode` takes either the two values or the text.
+
+Control characters in the label, like the GS that some labels put between fields, are shown by name (`<GS>`), and the hub reads the text the same way with them. Other barcodes in the photo are skipped, with a note on stderr. On macOS, HEIC photos from an iPhone are converted with `sips` first, since Pillow can't read them.
+
+```sh
+arcushub install-code label.jpg
+arcushub install-code IMG_0412.HEIC
+```
+
+```
+EUI-64:       000D6F0012345678
+Install code: 83FED3407A939723A5C639B26916D505C3B5
+Label text:   Z:000D6F0012345678$I:83FED3407A939723A5C639B26916D505C3B5%G$M:Example$D:Sensor
+```
+
 #### `arcushub enable-dropbear <host>`
 
 Enable the dropbear SSH server to start by default on boot (creates `/data/config/enable_console`).

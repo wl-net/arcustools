@@ -10,6 +10,10 @@ requires-python = ">=3.9"
 dependencies = [
     "click",
     "paramiko",
+    "pillow",
+    # 2.3.0 is the last zxing-cpp with Python 3.9 wheels; later ones would build from source there
+    "zxing-cpp>=2.3; python_version >= '3.10'",
+    "zxing-cpp==2.3.0; python_version < '3.10'",
 ]
 
 [project.optional-dependencies]

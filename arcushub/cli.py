@@ -681,6 +681,51 @@ def debug_key(hub_id, data_dir, output):
     click.echo(out)
 
 
+@cli.command("install-code")
+@click.argument("image", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def install_code(image):
+    """Read a ZigBee install code from a photo of its label.
+
+    Decodes the label's QR code and prints the device's EUI-64 and install code,
+    with the install code's CRC checked, then the label's text. The hub's
+    hubzigbee:PairingInstallCode takes either the two values or the text.
+    On macOS, HEIC photos from an iPhone are converted with sips first.
+
+    \b
+    Examples:
+      arcushub install-code label.jpg
+      arcushub install-code IMG_0412.HEIC
+    """
+    from .installcode import parse_label, printable, read_barcodes
+
+    try:
+        texts = read_barcodes(image)
+    except ImportError as e:
+        raise click.ClickException(
+            f"install-code needs the zxing-cpp and pillow packages ({e}). "
+            "Reinstall arcushub to pull them in.") from e
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    if not texts:
+        raise click.ClickException(f"No barcode found in {image}. Try a closer, sharper photo of the label.")
+
+    found = 0
+    for text in dict.fromkeys(texts):
+        try:
+            code = parse_label(text)
+        except ValueError as e:
+            click.echo(f"Skipping a barcode, {e}: {printable(text)}", err=True)
+            continue
+        if found:
+            click.echo()
+        found += 1
+        click.echo(f"EUI-64:       {code.eui64 or '(not in the barcode)'}")
+        click.echo(f"Install code: {code.code}")
+        click.echo(f"Label text:   {code.text}")
+    if not found:
+        raise click.ClickException(f"No ZigBee install code in {image}.")
+
+
 @cli.command("enable-dropbear")
 @click.argument("host")
 @_hub_options
