@@ -17,7 +17,7 @@ import tarfile
 
 import pytest
 from click.testing import CliRunner
-from conftest import FakeChannel, FakeClient
+from conftest import FakeChannel, FakeClient, separate_streams_runner
 
 from arcushub import cli as cli_mod
 from arcushub.cli import cli
@@ -115,7 +115,7 @@ class Hub(FakeClient):
             path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
     def local(self, cmd):
-        return re.sub(r"(?<![\w/.:])/(data|home|tmp|etc|var)/", lambda m: f"{self.root}{m.group(0)}", cmd)
+        return re.sub(r"(?<![\w/.:])/(data|home|tmp|etc|var|usr)/", lambda m: f"{self.root}{m.group(0)}", cmd)
 
     def open_session(self):
         chan = HubChannel(self, self._truncate_after)
@@ -619,3 +619,45 @@ def test_flash_falling_back_to_tmp_stops_the_agent_first(hub, tmp_path):
     stop, upload, feeder = run_flash(hub, tmp_path)
     assert stop < feeder < upload
     assert hub.commands.count("/home/root/bin/agent_stop") == 1
+
+
+def irisinitd(hub, persistent_ssh=True):
+    """A stand-in for the hub's irisinitd binary, with the strings a build would hold."""
+    strings = [b"/tmp/debug", b"/etc/init.d/dropbear"]
+    if persistent_ssh:
+        strings.append(b"/data/config/dropbear/ssh_enabled")
+    path = hub.root / "usr" / "bin" / "irisinitd"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x7fELF\x01\x01\x01" + b"\x00" * 64 + b"\x00".join(strings) + b"\x00" * 16)
+
+
+def test_enable_dropbear_creates_the_file_irisinitd_keeps_ssh_on_for(hub):
+    # enable_console only allows serial console logins; SSH still stopped at reboot
+    irisinitd(hub)
+    result = separate_streams_runner().invoke(cli, ["enable-dropbear", "hub"])
+    assert result.exit_code == 0, result.output
+    assert (hub.root / "data" / "config" / "dropbear" / "ssh_enabled").exists()
+    assert not (hub.root / "data" / "config" / "enable_console").exists()
+    assert result.stdout == "SSH enabled. It stays on across reboots, without the debug dongle.\n"
+    assert result.stderr == ""
+
+
+def test_enable_dropbear_warns_when_the_firmware_predates_persistent_ssh(hub):
+    irisinitd(hub, persistent_ssh=False)
+    result = separate_streams_runner().invoke(cli, ["enable-dropbear", "hub"])
+    assert result.exit_code == 0, result.output
+    assert (hub.root / "data" / "config" / "dropbear" / "ssh_enabled").exists()
+    assert result.stdout == ""
+    assert "predates persistent SSH" in result.stderr
+    assert "unless the debug dongle is in" in result.stderr
+
+
+@pytest.mark.parametrize("keys,key_only", [("ssh-ed25519 AAAA test\n", True), ("", False)])
+def test_enable_dropbear_says_when_ssh_will_take_only_keys(hub, keys, key_only):
+    # An empty file, as setup-ssh-key can leave, doesn't make irisinitd go key-only
+    irisinitd(hub)
+    hub.auth_keys.parent.mkdir(parents=True)
+    hub.auth_keys.write_text(keys)
+    result = separate_streams_runner().invoke(cli, ["enable-dropbear", "hub"])
+    assert result.exit_code == 0, result.output
+    assert ("not passwords" in result.stdout) == key_only

@@ -726,14 +726,34 @@ def install_code(image):
         raise click.ClickException(f"No ZigBee install code in {image}.")
 
 
+# enable_console only lets root log in on the serial console (disable_console on V2)
+_DROPBEAR_DIR = "/data/config/dropbear"
+_SSH_ENABLE_FILE = f"{_DROPBEAR_DIR}/ssh_enabled"
+_AUTH_KEYS = f"{_DROPBEAR_DIR}/authorized_keys"
+_IRISINITD = "/usr/bin/irisinitd"
+
+
 @cli.command("enable-dropbear")
 @click.argument("host")
 @_hub_options
 def enable_dropbear(host, port, user, password):
-    """Enable dropbear SSH server on a hub by default. HOST can be an IP, hostname, or hub ID."""
+    """Keep SSH on, across reboots, without the debug dongle. HOST can be an IP, hostname, or hub ID.
+
+    Creates /data/config/dropbear/ssh_enabled, which irisinitd checks every 5 seconds.
+    Only hubOS built from arcushubos since March 2026 reads it: on older firmware,
+    stock included, SSH runs only while the debug dongle is in.
+    """
     with _hub_session(host, port, user, password) as client:
-        _run(client, "touch /data/config/enable_console")
-        click.echo("Dropbear enabled. It will start on next boot.")
+        _run(client, f"mkdir -p {_DROPBEAR_DIR} && touch {_SSH_ENABLE_FILE}")
+        supported = _run(client, f"grep -q dropbear/ssh_enabled {_IRISINITD} && echo yes", check=False).strip()
+        key_only = _run(client, f"[ -s {_AUTH_KEYS} ] && echo yes", check=False).strip()
+    if supported != "yes":
+        click.echo(f"Warning: {_IRISINITD} doesn't look for {_SSH_ENABLE_FILE}, so this firmware predates "
+                   "persistent SSH. SSH will stop at the next reboot unless the debug dongle is in.", err=True)
+        return
+    click.echo("SSH enabled. It stays on across reboots, without the debug dongle.")
+    if key_only == "yes":
+        click.echo(f"With keys in {_AUTH_KEYS}, it takes only those keys, not passwords, unless the dongle is in.")
 
 
 @cli.command("setup-ssh-key")

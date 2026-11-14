@@ -148,7 +148,9 @@ Label text:   Z:000D6F0012345678$I:83FED3407A939723A5C639B26916D505C3B5%G$M:Exam
 
 #### `arcushub enable-dropbear <host>`
 
-Enable the dropbear SSH server to start by default on boot (creates `/data/config/enable_console`).
+Keep SSH on, across reboots, without the debug dongle. Creates `/data/config/dropbear/ssh_enabled`, which `irisinitd` checks every 5 seconds, so SSH comes up without a reboot too. If `/data/config/dropbear/authorized_keys` has keys (see `setup-ssh-key`), SSH takes only those keys, not passwords, unless the dongle is in.
+
+Only hubOS built from arcushubos since March 2026 reads `ssh_enabled`. On older firmware, stock included, SSH runs only while the debug dongle is in, and the command warns that SSH will stop at the next reboot. (Earlier versions of this command created `/data/config/enable_console`, which only allows root logins on the serial console.)
 
 ```sh
 arcushub enable-dropbear LWR-2389
