@@ -690,7 +690,7 @@ def test_answers_counts_an_accepted_connection_as_up():
 
 def test_answers_counts_silence_as_down(monkeypatch):
     def silent(address, timeout):
-        raise socket.timeout("timed out")
+        raise TimeoutError("timed out")
 
     monkeypatch.setattr(cli_mod.socket, "create_connection", silent)
     assert cli_mod._answers(HUB_IP) is False
@@ -700,7 +700,7 @@ def test_answers_waits_long_enough_for_macos_to_report_a_refusal(monkeypatch):
     # Measured 2026-10-31: hubs with SSH closed took 1.003-1.009s to come back as refused
     def refuses_after_a_second(address, timeout):
         if timeout < 1.01:
-            raise socket.timeout("timed out")
+            raise TimeoutError("timed out")
         raise ConnectionRefusedError
 
     monkeypatch.setattr(cli_mod.socket, "create_connection", refuses_after_a_second)

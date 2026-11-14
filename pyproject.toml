@@ -6,14 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "arcushub"
 version = "0.1.0"
 description = "Arcus hub management tools"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "click",
     "paramiko",
     "pillow",
-    # 2.3.0 is the last zxing-cpp with Python 3.9 wheels; later ones would build from source there
-    "zxing-cpp>=2.3; python_version >= '3.10'",
-    "zxing-cpp==2.3.0; python_version < '3.10'",
+    "zxing-cpp>=2.3",
 ]
 
 [project.optional-dependencies]
@@ -26,11 +24,11 @@ include = ["arcushub*"]
 arcushub = "arcushub.cli:cli"
 
 [tool.ruff]
-target-version = "py39"
+target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
-# pyflakes, pycodestyle, import order, bugbear, pyupgrade (pinned to 3.9 by target-version)
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade (pinned to 3.11 by target-version)
 select = ["E", "W", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]

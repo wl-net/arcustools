@@ -93,7 +93,7 @@ class FakeSocket:
                             for iface in self.net.sent
                             for hub in self.net.hubs.get(iface or self.net.default_route, [])]
         if not self.replies:
-            raise socket.timeout()
+            raise TimeoutError()
         return self.replies.pop(0)
 
     def close(self):

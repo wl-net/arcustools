@@ -36,7 +36,7 @@ def discover(timeout: float = 5.0) -> list[dict]:
         while True:
             try:
                 data, (ip, _port) = sock.recvfrom(4096)
-            except socket.timeout:
+            except TimeoutError:
                 break
             headers = _parse_response(data.decode(errors="replace"))
             headers["_ip"] = ip
